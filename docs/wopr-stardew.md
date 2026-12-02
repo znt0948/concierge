@@ -7,10 +7,12 @@ upstream behaviour unless noted.
 
 Everything below is the state of the reference machine (`wopr`, `deck` user).
 
-**Status (2026-11-28):** live. `concierge-cli v0.12.1-wopr.8` is installed, the
-profile is realized (200 mods, `doctor` clear), native Steam AppID `413150`
-launches the instance, and the temporary non-Steam test shortcut has been
-removed. The Fluorine/MO2 instance is untouched and remains the rollback path.
+**Status (2026-11-28, re-verified 2026-12-02):** live. `concierge-cli
+v0.12.1-wopr.8` is installed (sha256 `fd495faf…`, identical to the released
+Linux asset), the profile is realized (200 mods, `doctor` clear with the usual
+empty-directory warning), native Steam AppID `413150` launches the instance, and
+the temporary non-Steam test shortcut has been removed. The Fluorine/MO2
+instance is untouched and remains the rollback path.
 
 ## What the fork changes
 
@@ -127,7 +129,7 @@ file, translated only part of it" case. Values without letters (numbers, `%s`,
 
 ```sh
 i18n (zh): 50 full, 20 partial (missing keys), 41 missing zh.json
-  suspicious: 3 mod(s) with values identical to default
+  suspicious: 18 mod(s) with values identical to default
 ...
 Suspicious (value identical to default.json - likely untranslated):
   Some Mod — 12/321 values identical
@@ -196,6 +198,16 @@ the Fluorine `moshortcut://` launcher) is backed up to
 
 Rollback: restore the backed-up launch options, restart Steam, verify the
 Fluorine launcher still opens.
+
+**Steam client updates/resets can wipe this.** The launch options live in
+`userdata/<id>/config/localconfig.vdf`; a Steam re-bootstrap or client refresh
+rewrites `config/` and may also drop non-Steam shortcuts. After any Steam
+bootstrap/update, re-check that `413150` still carries the `concierge-stardew`
+launch option before blaming Concierge:
+
+```sh
+sudo grep -n "LaunchOptions" /home/deck/.local/share/Steam/userdata/*/config/localconfig.vdf
+```
 
 ## Translation packs (overlay mods)
 
