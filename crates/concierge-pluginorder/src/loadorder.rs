@@ -239,12 +239,12 @@ pub fn apply_order(
         "skyrimse" => "Skyrim.esm",
         other => return Err(Error::Other(format!("not a Bethesda game: '{other}'"))),
     };
-    // suggested order minus the base master (implicit, never listed)
-    let mut order: Vec<String> = report
-        .suggested
-        .into_iter()
-        .filter(|n| !n.eq_ignore_ascii_case(base))
-        .collect();
+    // SE-era plugins.txt must list the base master explicitly: the game loads
+    // exactly what the file names and does NOT implicitly load Skyrim.esm /
+    // Fallout4.esm, so filtering it out leaves the game without its base
+    // records (every mod plugin has it as a master -> missing-master CTD).
+    let _ = base;
+    let mut order: Vec<String> = report.suggested;
     if let Some(last) = force_last {
         order.retain(|n| !n.eq_ignore_ascii_case(last));
         // only re-add it if it's actually deployed in the instance
