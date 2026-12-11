@@ -23,15 +23,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # WOPR fork: only the x86_64-linux asset is consumed (the Steam Deck).
+        # The windows/macOS builds were dropped to keep releases fast; restore
+        # them from upstream when a non-linux asset is actually needed.
         include:
           - os: ubuntu-latest
             label: x86_64-linux
-            archive: tar.gz
-          - os: windows-latest
-            label: x86_64-windows
-            archive: zip
-          - os: macos-latest
-            label: aarch64-macos
             archive: tar.gz
     runs-on: ${{ matrix.os }}
     steps:
