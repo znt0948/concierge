@@ -1,10 +1,11 @@
 //! Native parser for the community CC0 sort-rule format (the public masterlist
 //! metadata used across the ecosystem). We read only what a load-order sort and
 //! dirty/tag surfacing need: per-plugin `after`/`req`/`group`/`tag`/`dirty`, and
-//! the group graph. Anchors resolve within the cached single document; the `<<`
-//! merge key appears as an ignored mapping key.
+//! the group graph. Anchors resolve within the cached single document; YAML
+//! merge keys (`<<`) are expanded on the value tree before the typed parse.
 
 use serde::Deserialize;
+use serde_yaml::Value;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SortRules {
@@ -70,9 +71,55 @@ impl StrOr {
     }
 }
 
+/// Recursively resolve YAML merge keys (`<<`) on a `serde_yaml::Value` tree.
+///
+/// Per the YAML merge spec: explicit keys of the receiving mapping win, and
+/// among the merged mappings earlier ones win. Anchor aliases are already
+/// resolved by the loader; only the `<<` indirection is handled here. A merge
+/// value is either one mapping or a sequence of mappings; anything else is
+/// ignored (lenient, like LOOT's own loader).
+fn expand_merge_keys(value: Value) -> Value {
+    match value {
+        Value::Mapping(mut map) => {
+            for v in map.values_mut() {
+                *v = expand_merge_keys(std::mem::take(v));
+            }
+            let merge_key = Value::String("<<".to_string());
+            if let Some(sources) = map.remove(&merge_key) {
+                let sources: Vec<Value> = match sources {
+                    Value::Sequence(seq) => seq,
+                    Value::Mapping(_) => vec![sources],
+                    _ => Vec::new(),
+                };
+                for src in sources {
+                    if let Value::Mapping(entries) = src {
+                        for (k, v) in entries {
+                            // Explicit keys win; among sources, earlier wins.
+                            map.entry(k).or_insert(v);
+                        }
+                    }
+                }
+            }
+            Value::Mapping(map)
+        }
+        Value::Sequence(seq) => Value::Sequence(seq.into_iter().map(expand_merge_keys).collect()),
+        Value::Tagged(mut tagged) => {
+            tagged.value = expand_merge_keys(std::mem::take(&mut tagged.value));
+            Value::Tagged(tagged)
+        }
+        other => other,
+    }
+}
+
 impl SortRules {
     pub fn parse(yaml: &str) -> Result<Self, String> {
-        serde_yaml::from_str(yaml).map_err(|e| e.to_string())
+        // LOOT masterlists reuse blocks through anchors and YAML merge keys
+        // (`<<: *anchor`). serde_yaml resolves aliases but not merge keys, so
+        // expand them on the untyped value tree first: a `req` entry like
+        // `- <<: *PapyrusUtil` carries its `name` only inside the anchor, and
+        // the untagged `StrOr` otherwise fails to match any variant.
+        let value: Value = serde_yaml::from_str(yaml).map_err(|e| e.to_string())?;
+        serde_yaml::from_value(expand_merge_keys(value)).map_err(|e| e.to_string())
     }
 
     /// Metadata for a plugin, matching literal names case-insensitively and

@@ -314,9 +314,11 @@ fn find_record<'a>(
 }
 
 fn load_sortrules(repo: &Repo, kind: &str) -> Option<SortRules> {
+    // LOOT repository name (github.com/loot/<repo>), not the Nexus domain —
+    // see `sortrules_repo` in `loadorder.rs`.
     let repo_name = match kind {
         "fallout4" => "fallout4",
-        "skyrimse" => "skyrimspecialedition",
+        "skyrimse" => "skyrimse",
         _ => return None,
     };
     let path = repo.sortdata_dir().join(format!("{repo_name}.yaml"));

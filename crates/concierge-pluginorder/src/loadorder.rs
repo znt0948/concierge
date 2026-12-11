@@ -38,10 +38,13 @@ fn add_edge(before: &mut [BTreeSet<usize>], a: usize, b: usize) {
     }
 }
 
+/// The LOOT masterlist *repository* name on GitHub (`loot/<repo>`), not the
+/// Nexus domain: SE's Nexus domain is `skyrimspecialedition`, but LOOT's repo
+/// is `skyrimse` — using the domain name here 404s the masterlist fetch.
 fn sortrules_repo(kind: &str) -> Option<&'static str> {
     match kind {
         "fallout4" => Some("fallout4"),
-        "skyrimse" => Some("skyrimspecialedition"),
+        "skyrimse" => Some("skyrimse"),
         _ => None,
     }
 }
@@ -373,9 +376,17 @@ fn toposort(
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::unwrap_used)]
 mod props {
-    use super::{add_edge, toposort};
+    use super::{add_edge, sortrules_repo, toposort};
     use proptest::prelude::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn loot_repo_names_are_github_repos_not_nexus_domains() {
+        // SE's Nexus domain is `skyrimspecialedition`; LOOT's repo is `skyrimse`.
+        assert_eq!(sortrules_repo("skyrimse"), Some("skyrimse"));
+        assert_eq!(sortrules_repo("fallout4"), Some("fallout4"));
+        assert_eq!(sortrules_repo("skyrimspecialedition"), None);
+    }
 
     /// A random plugin set: master flags, forward-only dependency edges (i<j,
     /// so acyclic), and override counts. Returns `(n, is_master, edges, overrides)`.
