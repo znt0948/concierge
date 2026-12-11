@@ -137,12 +137,48 @@ Suspicious (value identical to default.json - likely untranslated):
 (`[CP] ... Chinese Translation`) show up as `missing` here even though the game
 is localized.
 
-Machine translation is deliberately not wired in yet. When it is, the plan is a
-DeepSeek-compatible API with a fixed Stardew glossary in the system prompt and
-strict preservation of `{{tokens}}`, `$h`, `^`, `#$b#` and JSON structure;
-Google/DeepL free tiers do not support per-game glossary/context and regularly
-break those placeholders. Only missing keys would be filled; existing human
-translations are never overwritten.
+## Fixing missing translations
+
+Two-tier strategy — always try a human translation first:
+
+1. **Existing community translation.** Search the web for
+   `<mod name> chinese translation nexusmods`. The Nexus search subdomain no
+   longer resolves and the official API has no search endpoint, but a web
+   search finds the translation mod's ID, and the official API then verifies it
+   and serves the file. Install it as an overlay (see "Translation packs"):
+   most ship a bare `zh.json` that goes to `<mod folder>/i18n/` via `prefix`.
+   This covered the popular mods (Pelican Town Expanded, Evelyn Expansion,
+   [NPC] Teddy, Fresh Farm Produce, ...) at human quality.
+2. **Machine translation** for everything else, via
+   [`scripts/translate-mod.py`](../scripts/translate-mod.py).
+
+`translate-mod.py` diffs a mod's `default.json` against its `zh.json`,
+translates only the missing or still-English values in parallel batches, and
+validates that every placeholder (`{{token}}`, `$h`, `^`, `#$b#`, `%s`, ...)
+survived — a dropped `$h` changes how the game delivers the line. It writes a
+flat overlay zip into `full-archives/` and prints the manifest block.
+
+```sh
+python3 scripts/translate-mod.py "[CP] Soft Farmer"     # all missing keys
+python3 scripts/translate-mod.py "Stardropium" 50       # capped at 50
+```
+
+Re-running is cheap: it resumes from the previous overlay and only translates
+what is still missing. Requires the LLM key (OpenAI-compatible endpoint, see
+`admin/scripts/write-llm-api-key.sh` on the admin workspace); reasoning is
+disabled per request because it burns tokens without helping translation.
+
+After a batch, install the overlays and re-check:
+
+```sh
+python3 scripts/install-mt.py      # or fix-mt-md5.py when refreshing zips
+$CONCIERGE realize && $CONCIERGE doctor && $CONCIERGE i18n --lang zh
+```
+
+Current state (2026-12-10): **93 full, 18 partial, 0 missing**, 22 suspicious.
+Every mod has a `zh.json`; the "suspicious" remainder is machine-translated
+first-pass text that may read stiff. Existing human translations are never
+overwritten — only missing or still-English values are filled.
 
 ## Launching through Steam
 
